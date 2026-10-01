@@ -1,0 +1,29 @@
+name: Issues en PR's naar project
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Alle open items, niet alleen recent bijgewerkte"
+        type: boolean
+        default: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          ALL: ${{ inputs.all }}
+        run: |
+          filter=()
+          if [ "$ALL" != "true" ]; then
+            filter=(--updated ">=$(date -d '-2 days' +%F)")
+          fi
+          gh search issues --owner jankeesvw --state open --include-prs "${filter[@]}" \
+            --limit 1000 --json url --jq '.[].url' |
+          while read -r url; do
+            echo "$url"
+            gh project item-add 2 --owner jankeesvw --url "$url" >/dev/null
+          done
