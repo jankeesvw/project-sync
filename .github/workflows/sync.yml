@@ -22,12 +22,23 @@ jobs:
             filter=(--updated ">=$(date -d '-2 days' +%F)")
           fi
           gh search issues --owner jankeesvw --include-prs --archived=false "${filter[@]}" \
-            --limit 1000 --json url,state --jq '.[] | "\(.state) \(.url)"' |
-          while read -r state url; do
-            echo "$state $url"
+            --limit 1000 --json url,state,author --jq '.[] | "\(.state) \(.author.login) \(.url)"' |
+          while read -r state author url; do
+            echo "$state $author $url"
             item=$(gh project item-add 2 --owner "@me" --url "$url" --format json --jq .id)
+            gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
+              --field-id PVTF_lAHOAAKPys4BlSPJzhkBQX0 --text "$author" >/dev/null
             if [ "$state" = closed ]; then
               gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
                 --field-id PVTSSF_lAHOAAKPys4BlSPJzhj_sUY --single-select-option-id 98236657 >/dev/null
+            elif [ "$author" = jankeesvw ]; then
+              # Eigen items slaan Triage over; staan ze al verder, dan blijven ze daar
+              status=$(gh api graphql -f id="$item" -f query='query($id: ID!) { node(id: $id) { ... on ProjectV2Item {
+                fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { optionId } } } } }' \
+                --jq '.data.node.fieldValueByName.optionId // ""')
+              if [ -z "$status" ] || [ "$status" = f75ad846 ]; then
+                gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
+                  --field-id PVTSSF_lAHOAAKPys4BlSPJzhj_sUY --single-select-option-id 9c059616 >/dev/null
+              fi
             fi
           done
