@@ -2,6 +2,8 @@ name: Issues en PR's naar project
 on:
   schedule:
     - cron: "*/15 * * * *"
+    # Reacties tellen niet als update, dus één keer per dag alle open items voor de Activity
+    - cron: "30 4 * * *"
   workflow_dispatch:
     inputs:
       all:
@@ -16,18 +18,26 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
           ALL: ${{ inputs.all }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
-          filter=()
-          if [ "$ALL" != "true" ]; then
-            filter=(--updated ">=$(date -d '-2 days' +%F)")
+          q="user:jankeesvw archived:false"
+          if [ "$SCHEDULE" = "30 4 * * *" ]; then
+            q="$q is:open"
+          elif [ "$ALL" != "true" ]; then
+            q="$q updated:>=$(date -d '-2 days' +%F)"
           fi
-          gh search issues --owner jankeesvw --include-prs --archived=false "${filter[@]}" \
-            --limit 1000 --json url,state,author --jq '.[] | "\(.state) \(.author.login) \(.url)"' |
-          while read -r state author url; do
-            echo "$state $author $url"
+          # De search API geeft maximaal 1000 resultaten (10 pagina's van 100)
+          for page in {1..10}; do
+            gh api -X GET search/issues -f q="$q" -f per_page=100 -f page=$page \
+              --jq '.items[] | "\(.state) \(.user.login) \(.comments + .reactions.total_count) \(.html_url)"'
+          done |
+          while read -r state author activity url; do
+            echo "$state $author $activity $url"
             item=$(gh project item-add 2 --owner "@me" --url "$url" --format json --jq .id)
             gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
               --field-id PVTF_lAHOAAKPys4BlSPJzhkBQX0 --text "$author" >/dev/null
+            gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
+              --field-id PVTF_lAHOAAKPys4BlSPJzhkEg24 --number "$activity" >/dev/null
             if [ "$state" = closed ]; then
               gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
                 --field-id PVTSSF_lAHOAAKPys4BlSPJzhj_sUY --single-select-option-id 98236657 >/dev/null
