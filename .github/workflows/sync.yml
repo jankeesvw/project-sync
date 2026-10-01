@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       all:
-        description: "Alle open items, niet alleen recent bijgewerkte"
+        description: "Alle items, niet alleen recent bijgewerkte"
         type: boolean
         default: false
 
@@ -21,12 +21,13 @@ jobs:
           if [ "$ALL" != "true" ]; then
             filter=(--updated ">=$(date -d '-2 days' +%F)")
           fi
-          gh search issues --owner jankeesvw --state open --include-prs --archived=false "${filter[@]}" \
-            --limit 1000 --json id,url --jq '.[] | "\(.id) \(.url)"' |
-          while read -r id url; do
-            echo "$url"
-            gh api graphql -f project=PVT_kwHOAAKPys4BlSPJ -f content="$id" -f query='
-              mutation($project: ID!, $content: ID!) {
-                addProjectV2ItemById(input: {projectId: $project, contentId: $content}) { item { id } }
-              }' >/dev/null
+          gh search issues --owner jankeesvw --include-prs --archived=false "${filter[@]}" \
+            --limit 1000 --json url,state --jq '.[] | "\(.state) \(.url)"' |
+          while read -r state url; do
+            echo "$state $url"
+            item=$(gh project item-add 2 --owner "@me" --url "$url" --format json --jq .id)
+            if [ "$state" = closed ]; then
+              gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
+                --field-id PVTSSF_lAHOAAKPys4BlSPJzhj_sUY --single-select-option-id 98236657 >/dev/null
+            fi
           done
