@@ -25,5 +25,5 @@ jobs:
             --limit 1000 --json url --jq '.[].url' |
           while read -r url; do
             echo "$url"
-            gh project item-add 2 --owner jankeesvw --url "$url" >/dev/null
+            gh project item-add 2 --owner "@me" --url "$url" >/dev/null
           done
