@@ -22,8 +22,11 @@ jobs:
             filter=(--updated ">=$(date -d '-2 days' +%F)")
           fi
           gh search issues --owner jankeesvw --state open --include-prs "${filter[@]}" \
-            --limit 1000 --json url --jq '.[].url' |
-          while read -r url; do
+            --limit 1000 --json id,url --jq '.[] | "\(.id) \(.url)"' |
+          while read -r id url; do
             echo "$url"
-            gh project item-add 2 --owner "@me" --url "$url" >/dev/null
+            gh api graphql -f project=PVT_kwHOAAKPys4BlSPJ -f content="$id" -f query='
+              mutation($project: ID!, $content: ID!) {
+                addProjectV2ItemById(input: {projectId: $project, contentId: $content}) { item { id } }
+              }' >/dev/null
           done
