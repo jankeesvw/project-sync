@@ -32,13 +32,16 @@ jobs:
               gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
                 --field-id PVTSSF_lAHOAAKPys4BlSPJzhj_sUY --single-select-option-id 98236657 >/dev/null
             elif [ "$author" = jankeesvw ]; then
-              # Eigen items slaan Triage over; staan ze al verder, dan blijven ze daar
+              # Eigen items slaan Triage over (PR's naar In Progress, issues naar Todo);
+              # staan ze al verder, dan blijven ze daar
+              option=9c059616
+              [[ "$url" == */pull/* ]] && option=47fc9ee4
               status=$(gh api graphql -f id="$item" -f query='query($id: ID!) { node(id: $id) { ... on ProjectV2Item {
                 fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { optionId } } } } }' \
                 --jq '.data.node.fieldValueByName.optionId // ""')
               if [ -z "$status" ] || [ "$status" = f75ad846 ]; then
                 gh project item-edit --project-id PVT_kwHOAAKPys4BlSPJ --id "$item" \
-                  --field-id PVTSSF_lAHOAAKPys4BlSPJzhj_sUY --single-select-option-id 9c059616 >/dev/null
+                  --field-id PVTSSF_lAHOAAKPys4BlSPJzhj_sUY --single-select-option-id "$option" >/dev/null
               fi
             fi
           done
