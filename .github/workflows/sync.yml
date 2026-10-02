@@ -55,3 +55,20 @@ jobs:
               fi
             fi
           done
+
+      # Items die al een week in Done staan gaan naar het archief. Een item-add hierboven
+      # haalt ze terug, maar de Status-datum blijft staan dus de volgende ochtend gaan ze weer weg
+      - if: github.event.schedule == '30 4 * * *'
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        run: |
+          since=$(date -u -d '-7 days' +%FT%TZ)
+          gh api graphql --paginate -f query='query($endCursor: String) { user(login: "jankeesvw") { projectV2(number: 2) {
+            items(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { id isArchived
+              fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { optionId updatedAt } } } } } } }' \
+            --jq ".data.user.projectV2.items.nodes[] | select(.isArchived | not)
+              | select(.fieldValueByName.optionId == \"98236657\" and .fieldValueByName.updatedAt < \"$since\") | .id" |
+          while read -r item; do
+            echo "archiveer $item"
+            gh project item-archive 2 --owner "@me" --id "$item" >/dev/null
+          done
